@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rooftop Solar — Free Quote</title>
+<!--
+  DYNAMIC SOLAR LANDING PAGE — PROTOTYPE
+  Single file, no backend. Test on your phone.
+
+  HOW TO TEST DYNAMIC HEADLINES (message-match):
+  Append URL params, e.g.
+    solar-landing.html?state=gujarat&intent=subsidy&lang=gu
+    solar-landing.html?state=maharashtra&intent=savings&lang=mr
+    solar-landing.html?state=up&intent=subsidy&lang=hi
+  Supported: state = gujarat|maharashtra|up|rajasthan|kerala
+             intent = subsidy|savings
+             lang   = en|hi|gu|mr
+
+  STUBS TO WIRE FOR PRODUCTION (search for "TODO"):
+   - OTP send/verify  -> MSG91 / Gupshup
+   - Lead submit       -> your CRM (Zoho) via webhook / Make
+   - WhatsApp number   -> your WhatsApp Business number
+   - Subsidy/tariff/cost numbers -> verify against real installer quotes
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#FDF6EA;
+    --cream-2:#FBEFD8;
+    --ink:#241B12;
+    --ink-soft:#5E5246;
+    --amber:#F59E0B;
+    --amber-deep:#E07A00;
+    --teal:#0E5A4E;
+    --teal-soft:#11796A;
+    --line:#E8D9BE;
+    --white:#FFFFFF;
+    --good:#0E7A4E;
+    --shadow:0 10px 30px rgba(90,60,10,.10);
+    --shadow-lg:0 24px 60px rgba(90,60,10,.16);
+    --r:18px;
+    --maxw:520px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:'Noto Sans','Noto Sans Devanagari','Noto Sans Gujarati',sans-serif;
+    color:var(--ink);
+    background:var(--cream);
+    line-height:1.5;
+    overflow-x:hidden;
+  }
+  body[data-lang="hi"], body[data-lang="mr"]{font-family:'Noto Sans Devanagari','Noto Sans',sans-serif}
+  body[data-lang="gu"]{font-family:'Noto Sans Gujarati','Noto Sans',sans-serif}
+
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 18px}
+
+  /* Sun glow backdrop */
+  .glow{
+    position:fixed;top:-220px;left:50%;transform:translateX(-50%);
+    width:680px;height:680px;border-radius:50%;
+    background:radial-gradient(circle, rgba(245,158,11,.28) 0%, rgba(245,158,11,.10) 38%, rgba(245,158,11,0) 70%);
+    pointer-events:none;z-index:0;
+  }
+
+  /* Top bar */
+  .topbar{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:14px 18px;max-width:var(--maxw);margin:0 auto}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--teal)}
+  .brand .dot{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 0deg,var(--amber),var(--amber-deep),var(--amber));box-shadow:0 0 0 3px rgba(245,158,11,.18)}
+  .langsel{display:flex;gap:4px;background:var(--white);border:1px solid var(--line);border-radius:999px;padding:3px}
+  .langsel button{border:0;background:transparent;font:inherit;font-size:12px;font-weight:600;color:var(--ink-soft);padding:5px 9px;border-radius:999px;cursor:pointer}
+  .langsel button.on{background:var(--teal);color:#fff}
+
+  /* Hero */
+  .hero{position:relative;z-index:2;text-align:center;padding:18px 0 8px}
+  .kicker{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--amber-deep);background:rgba(245,158,11,.14);padding:6px 12px;border-radius:999px;margin-bottom:14px}
+  h1{font-family:'Fraunces',serif;font-weight:600;font-size:31px;line-height:1.12;letter-spacing:-.01em;margin-bottom:10px}
+  body[data-lang="hi"] h1, body[data-lang="mr"] h1, body[data-lang="gu"] h1{font-family:inherit;font-weight:700;font-size:27px;line-height:1.2}
+  .sub{font-size:15px;color:var(--ink-soft);max-width:400px;margin:0 auto 16px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-bottom:18px}
+  .chip{font-size:12px;font-weight:600;background:var(--white);border:1px solid var(--line);color:var(--teal);padding:6px 11px;border-radius:999px;box-shadow:var(--shadow)}
+  .chip b{color:var(--amber-deep)}
+
+  /* Card / flow */
+  .card{position:relative;z-index:2;background:var(--white);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-lg);padding:22px 18px;margin:8px 0 26px}
+  .stepdots{display:flex;gap:6px;justify-content:center;margin-bottom:18px}
+  .stepdots span{width:30px;height:5px;border-radius:999px;background:var(--cream-2);transition:.3s}
+  .stepdots span.on{background:var(--amber)}
+  .step{display:none;animation:fade .35s ease both}
+  .step.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  .q{font-family:'Fraunces',serif;font-weight:600;font-size:20px;text-align:center;margin-bottom:4px}
+  body[data-lang="hi"] .q, body[data-lang="mr"] .q, body[data-lang="gu"] .q{font-family:inherit;font-weight:700;font-size:18px}
+  .qhint{text-align:center;font-size:13px;color:var(--ink-soft);margin-bottom:16px}
+
+  .opts{display:grid;gap:10px}
+  .opt{display:flex;align-items:center;justify-content:center;text-align:center;min-height:54px;padding:12px 14px;border:1.5px solid var(--line);background:var(--cream);border-radius:14px;font:inherit;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer;transition:.15s}
+  .opt:active{transform:scale(.98)}
+  .opt.sel{border-color:var(--amber);background:rgba(245,158,11,.10);box-shadow:0 0 0 3px rgba(245,158,11,.14)}
+  .grid2{grid-template-columns:1fr 1fr}
+
+  label.fl{display:block;font-size:13px;font-weight:600;color:var(--ink-soft);margin:14px 0 6px}
+  select,input[type=text],input[type=tel]{
+    width:100%;font:inherit;font-size:16px;padding:13px 14px;border:1.5px solid var(--line);
+    border-radius:12px;background:var(--cream);color:var(--ink);outline:none;transition:.15s
+  }
+  select:focus,input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(14,90,78,.12);background:#fff}
+
+  .btn{width:100%;border:0;font:inherit;font-size:16px;font-weight:700;padding:15px;border-radius:14px;cursor:pointer;transition:.18s;margin-top:18px}
+  .btn-primary{background:linear-gradient(180deg,var(--amber),var(--amber-deep));color:#fff;box-shadow:0 8px 20px rgba(224,122,0,.32)}
+  .btn-primary:active{transform:translateY(1px)}
+  .btn-primary:disabled{background:#E7DCC8;color:#A99B82;box-shadow:none;cursor:not-allowed}
+  .btn-ghost{background:transparent;color:var(--teal);font-weight:600;padding:10px;margin-top:8px;font-size:14px}
+
+  /* Result card */
+  .result{background:linear-gradient(165deg,#0E5A4E,#0B463C);color:#fff;border-radius:16px;padding:20px;margin-bottom:6px}
+  .result .rkw{font-family:'Fraunces',serif;font-size:15px;font-weight:500;opacity:.9;margin-bottom:2px}
+  .result .big{font-family:'Fraunces',serif;font-size:40px;font-weight:600;line-height:1;margin:4px 0 2px;color:#FFD58A}
+  .result .biglbl{font-size:12px;opacity:.85;margin-bottom:16px}
+  .rrow{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;padding:7px 0;border-top:1px solid rgba(255,255,255,.13)}
+  .rrow span:last-child{font-weight:700}
+  .rrow.guar span:last-child::after{content:" ✓";color:#7FE0B0}
+  .rsave{display:flex;gap:10px;margin-top:14px}
+  .rsave div{flex:1;background:rgba(255,255,255,.10);border-radius:12px;padding:10px;text-align:center}
+  .rsave .v{font-family:'Fraunces',serif;font-size:19px;font-weight:600;color:#FFD58A}
+  .rsave .l{font-size:11px;opacity:.85;margin-top:2px}
+  .estnote{font-size:11px;color:var(--ink-soft);text-align:center;margin:10px 4px 0;line-height:1.45}
+
+  /* consent */
+  .consent{display:flex;gap:10px;align-items:flex-start;margin-top:16px;background:var(--cream);border:1.5px solid var(--line);border-radius:12px;padding:12px}
+  .consent input{width:20px;height:20px;margin-top:2px;flex-shrink:0;accent-color:var(--teal)}
+  .consent label{font-size:12.5px;color:var(--ink-soft);line-height:1.45}
+  .privacy{text-align:center;font-size:11px;color:var(--ink-soft);margin-top:10px}
+  .privacy a{color:var(--teal)}
+
+  .err{color:#C0392B;font-size:12px;margin-top:6px;display:none}
+  .err.show{display:block}
+
+  /* OTP */
+  .otpwrap{text-align:center}
+  .otpboxes{display:flex;gap:10px;justify-content:center;margin:14px 0}
+  .otpboxes input{width:52px;text-align:center;font-size:22px;font-weight:700;padding:12px 0}
+  .otphint{font-size:13px;color:var(--ink-soft)}
+
+  /* success */
+  .success{text-align:center;padding:8px 0}
+  .tick{width:64px;height:64px;border-radius:50%;background:rgba(14,122,78,.12);display:grid;place-items:center;margin:0 auto 14px}
+  .tick svg{width:34px;height:34px;stroke:var(--good);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .wa{display:inline-flex;align-items:center;gap:8px;background:#25D366;color:#fff;text-decoration:none;font-weight:700;padding:13px 20px;border-radius:14px;margin-top:8px}
+
+  /* dev panel */
+  .dev{max-width:var(--maxw);margin:0 auto 40px;padding:0 18px}
+  .dev details{background:#1c1714;color:#EBD9B8;border-radius:12px;padding:12px 14px;font-size:12px}
+  .dev summary{cursor:pointer;font-weight:700;color:#FFD58A}
+  .dev pre{white-space:pre-wrap;word-break:break-word;margin-top:10px;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.5}
+  .badge{display:inline-block;font-weight:700;padding:2px 8px;border-radius:6px;font-size:11px}
+  .b-HOT{background:#E07A00;color:#fff}.b-WARM{background:#C9A227;color:#fff}.b-COLD{background:#5E5246;color:#fff}
+
+  footer{text-align:center;font-size:11px;color:var(--ink-soft);padding:0 18px 30px}
+</style>
+</head>
+<body data-lang="en">
+<div class="glow"></div>
+
+<div class="topbar">
+  <div class="brand"><span class="dot"></span><span data-t="brand">SuryaQuote</span></div>
+  <div class="langsel" id="langsel">
+    <button data-lang="en" class="on">EN</button>
+    <button data-lang="hi">हिं</button>
+    <button data-lang="gu">ગુ</button>
+    <button data-lang="mr">मरा</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="hero">
+    <span class="kicker" data-t="kicker">PM Surya Ghar Yojana</span>
+    <h1 id="headline">Get up to ₹78,000 Subsidy — Rooftop Solar for Your Home</h1>
+    <p class="sub" data-t="sub">Find your system size, exact subsidy and monthly savings in 30 seconds. Then get free quotes from verified installers near you.</p>
+    <div class="chips">
+      <span class="chip"><b>₹78,000</b>&nbsp;<span data-t="chip1">subsidy</span></span>
+      <span class="chip" data-t="chip2">MNRE-empanelled installers</span>
+      <span class="chip" data-t="chip3">Zero electricity bills</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="stepdots"><span class="on"></span><span></span><span></span></div>
+
+    <!-- STEP 1: BILL -->
+    <div class="step on" id="s1">
+      <div class="q" data-t="q1">Your average monthly electricity bill?</div>
+      <div class="qhint" data-t="q1h">Pick the closest range</div>
+      <div class="opts" id="billOpts">
+        <button class="opt" data-bill="1000"   data-bucket="under1500" data-t="bill1">Under ₹1,500</button>
+        <button class="opt" data-bill="2250"   data-bucket="1500-3000" data-t="bill2">₹1,500 – ₹3,000</button>
+        <button class="opt" data-bill="4500"   data-bucket="3000-6000" data-t="bill3">₹3,000 – ₹6,000</button>
+        <button class="opt" data-bill="7500"   data-bucket="6000plus"  data-t="bill4">₹6,000 or more</button>
+      </div>
+    </div>
+
+    <!-- STEP 2: STATE + OWNERSHIP -->
+    <div class="step" id="s2">
+      <div class="q" data-t="q2">A little about your home</div>
+      <div class="qhint" data-t="q2h">This helps us size your system &amp; subsidy</div>
+      <label class="fl" data-t="lblstate">Which state?</label>
+      <select id="stateSel">
+        <option value="gujarat">Gujarat</option>
+        <option value="maharashtra">Maharashtra</option>
+        <option value="up">Uttar Pradesh</option>
+        <option value="rajasthan">Rajasthan</option>
+        <option value="kerala">Kerala</option>
+        <option value="other" data-t="stother">Other state</option>
+      </select>
+      <label class="fl" data-t="lblown">Do you own this home?</label>
+      <div class="opts grid2" id="ownOpts">
+        <button class="opt" data-own="yes" data-t="own1">Yes, I own it</button>
+        <button class="opt" data-own="no"  data-t="own2">I rent</button>
+      </div>
+      <button class="btn btn-primary" id="calcBtn" disabled data-t="calcbtn">See my savings →</button>
+      <button class="btn btn-ghost" data-back="1" data-t="back">← Back</button>
+    </div>
+
+    <!-- STEP 3: RESULT + CAPTURE -->
+    <div class="step" id="s3">
+      <div id="resultMount"></div>
+      <p class="estnote" id="estnote">All figures are estimates based on PM Surya Ghar central subsidy. State benefits & costs vary — your installer will confirm exact numbers.</p>
+
+      <label class="fl" data-t="lblname">Your name</label>
+      <input type="text" id="name" autocomplete="name" placeholder="Full name" />
+      <label class="fl" data-t="lblphone">WhatsApp number</label>
+      <input type="tel" id="phone" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="10-digit mobile" />
+      <div class="err" id="phErr" data-t="pherr">Enter a valid 10-digit Indian mobile number.</div>
+      <label class="fl" data-t="lblpin">Pincode <span style="font-weight:400" data-t="optional">(optional)</span></label>
+      <input type="tel" id="pin" inputmode="numeric" maxlength="6" placeholder="6-digit pincode" />
+
+      <div class="consent">
+        <input type="checkbox" id="consent" />
+        <label for="consent" data-t="consent">I agree that my contact details may be shared with solar installation companies who will contact me with quotes for rooftop solar.</label>
+      </div>
+      <p class="privacy"><a href="#" onclick="return false" data-t="privacy">Privacy Policy</a> · <span data-t="optout">To opt out anytime, reply STOP.</span></p>
+
+      <button class="btn btn-primary" id="submitBtn" disabled data-t="submitbtn">Get my free quote →</button>
+      <button class="btn btn-ghost" data-back="2" data-t="back">← Back</button>
+    </div>
+
+    <!-- STEP 4: OTP -->
+    <div class="step" id="s4">
+      <div class="otpwrap">
+        <div class="q" data-t="otpq">Verify your number</div>
+        <p class="otphint"><span data-t="otph">We sent a code to</span> <b id="otpPhone"></b></p>
+        <div class="otpboxes" id="otpBoxes">
+          <input type="tel" maxlength="1" inputmode="numeric"><input type="tel" maxlength="1" inputmode="numeric"><input type="tel" maxlength="1" inputmode="numeric"><input type="tel" maxlength="1" inputmode="numeric">
+        </div>
+        <p class="otphint" data-t="otpdemo" style="color:var(--amber-deep)">Demo: enter any 4 digits (try 1234)</p>
+        <div class="err" id="otpErr" data-t="otperr">Incorrect code, try again.</div>
+        <button class="btn btn-primary" id="otpBtn" data-t="otpbtn">Verify &amp; finish →</button>
+      </div>
+    </div>
+
+    <!-- STEP 5: SUCCESS -->
+    <div class="step" id="s5">
+      <div class="success">
+        <div class="tick"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div class="q" data-t="dq">You're all set!</div>
+        <p class="qhint" id="successMsg">Verified installers in your area will contact you shortly with quotes.</p>
+        <a class="wa" id="waBtn" href="#" target="_blank" rel="noopener">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.7 4.8-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-2.9.8.8-2.8-.2-.3A8 8 0 1 1 12 20zm4.4-6c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.8 1-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.2-.4.2-.4.6-1.2a.4.4 0 0 0 0-.4l-.7-1.7c-.2-.4-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11 11 0 0 0 4.3 3.8c2 .8 2 .5 2.4.5a2.5 2.5 0 0 0 1.6-1.1 2 2 0 0 0 .1-1.1c0-.1-.2-.2-.4-.3z"/></svg>
+          <span data-t="wabtn">Chat with us on WhatsApp</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="dev">
+  <details>
+    <summary>🛠 Developer view — emitted lead record (this is what feeds your CRM)</summary>
+    <pre id="devOut">Complete the flow to see the scored lead record…</pre>
+    <p style="margin-top:8px;opacity:.7;font-size:11px">Try URL params: <code>?state=gujarat&intent=subsidy&lang=gu</code></p>
+  </details>
+</div>
+
+<footer><span data-t="footer">SuryaQuote · Estimates only · Not affiliated with MNRE/Govt. of India</span></footer>
+
+<script>
+/* ============================================================
+   1. CONFIG — single source of truth (edit numbers here only)
+   ============================================================ */
+const STATE_CFG = {
+  // effectiveTariff ₹/unit | topupPerKw ₹ | topupCapKw | display name per lang
+  gujarat:     { tariff:7.5, topupPerKw:10000, topupCap:3, names:{en:"Gujarat",hi:"गुजरात",gu:"ગુજરાત",mr:"गुजरात"} },
+  maharashtra: { tariff:9.5, topupPerKw:6000,  topupCap:3, names:{en:"Maharashtra",hi:"महाराष्ट्र",gu:"મહારાષ્ટ્ર",mr:"महाराष्ट्र"} },
+  up:          { tariff:7.0, topupPerKw:15000, topupCap:1, names:{en:"Uttar Pradesh",hi:"उत्तर प्रदेश",gu:"ઉત્તર પ્રદેશ",mr:"उत्तर प्रदेश"} }, // UP figure varies by source/category
+  rajasthan:   { tariff:8.0, topupPerKw:8000,  topupCap:3, names:{en:"Rajasthan",hi:"राजस्थान",gu:"રાજસ્થાન",mr:"राजस्थान"} },
+  kerala:      { tariff:7.5, topupPerKw:0,     topupCap:0, names:{en:"Kerala",hi:"केरल",gu:"કેરળ",mr:"केरळ"} },
+  other:       { tariff:8.0, topupPerKw:0,     topupCap:0, names:{en:"your state",hi:"आपके राज्य",gu:"તમારા રાજ્ય",mr:"तुमच्या राज्य"} }
+};
+const GEN_PER_KW   = 120;     // units/month generated per kW (planning figure)
+const COST_PER_KW  = 60000;   // ₹/kW installed before subsidy (TODO: verify vs real quotes)
+const WA_NUMBER    = "919999999999"; // TODO: your WhatsApp Business number (countrycode + number)
+
+/* Central subsidy — reliable, uniform across India */
+function centralSubsidy(kw){
+  if(kw<=2) return kw*30000;
+  return 78000; // 3kW = 78000, capped above
+}
+
+/* ============================================================
+   2. i18n — UI strings + dynamic headlines
+   ============================================================ */
+const HEADLINES = {
+  subsidy:{
+    en:"Get up to ₹78,000 Subsidy — Rooftop Solar for Your Home{ST}",
+    hi:"₹78,000 तक की सब्सिडी पाएं — {ST} अपने घर पर रूफटॉप सोलर",
+    gu:"₹78,000 સુધી સબ્સિડી મેળવો — {ST} તમારા ઘર પર રૂફટૉપ સોલાર",
+    mr:"₹78,000 पर्यंत सबसिडी मिळवा — {ST} तुमच्या घरी रूफटॉप सोलर"
+  },
+  savings:{
+    en:"Cut Your Electricity Bill to ₹0 — Solar for{ST} Homes",
+    hi:"बिजली बिल ₹0 करें — {ST} घरों के लिए सोलर",
+    gu:"વીજળી બિલ ₹0 કરો — {ST} ઘરો માટે સોલાર",
+    mr:"वीज बिल ₹0 करा — {ST} घरांसाठी सोलर"
+  }
+};
+const T = {
+  en:{brand:"SuryaQuote",kicker:"PM Surya Ghar Yojana",sub:"Find your system size, exact subsidy and monthly savings in 30 seconds. Then get free quotes from verified installers near you.",chip1:"subsidy",chip2:"MNRE-empanelled installers",chip3:"Zero electricity bills",q1:"Your average monthly electricity bill?",q1h:"Pick the closest range",bill1:"Under ₹1,500",bill2:"₹1,500 – ₹3,000",bill3:"₹3,000 – ₹6,000",bill4:"₹6,000 or more",q2:"A little about your home",q2h:"This helps us size your system & subsidy",lblstate:"Which state?",stother:"Other state",lblown:"Do you own this home?",own1:"Yes, I own it",own2:"I rent",calcbtn:"See my savings →",back:"← Back",lblname:"Your name",lblphone:"WhatsApp number",pherr:"Enter a valid 10-digit Indian mobile number.",lblpin:"Pincode",optional:"(optional)",consent:"I agree that my contact details may be shared with solar installation companies who will contact me with quotes for rooftop solar.",privacy:"Privacy Policy",optout:"To opt out anytime, reply STOP.",submitbtn:"Get my free quote →",otpq:"Verify your number",otph:"We sent a code to",otpdemo:"Demo: enter any 4 digits (try 1234)",otperr:"Incorrect code, try again.",otpbtn:"Verify & finish →",dq:"You're all set!",wabtn:"Chat with us on WhatsApp",footer:"SuryaQuote · Estimates only · Not affiliated with MNRE/Govt. of India",
+    rkw:"Recommended for your home",net:"Your estimated net cost",central:"Central subsidy (PM Surya Ghar)",state:"Est. state benefit",gross:"System cost (approx.)",saveM:"saved / month",payback:"yr payback",estnote:"All figures are estimates based on PM Surya Ghar central subsidy. State benefits & costs vary — your installer will confirm exact numbers.",sysOf:"kW system",successHot:"A verified installer will call you shortly with an exact quote.",successCold:"Thanks! We'll share solar options suited to your home over WhatsApp."},
+  hi:{brand:"SuryaQuote",kicker:"पीएम सूर्य घर योजना",sub:"30 सेकंड में अपना सिस्टम साइज़, सब्सिडी और मासिक बचत जानें। फिर अपने पास के वेरिफाइड इंस्टॉलर से मुफ्त कोटेशन पाएं।",chip1:"सब्सिडी",chip2:"MNRE-पैनल इंस्टॉलर",chip3:"बिजली बिल ज़ीरो",q1:"आपका औसत मासिक बिजली बिल?",q1h:"नज़दीकी रेंज चुनें",bill1:"₹1,500 से कम",bill2:"₹1,500 – ₹3,000",bill3:"₹3,000 – ₹6,000",bill4:"₹6,000 या अधिक",q2:"आपके घर के बारे में",q2h:"इससे हम सही सिस्टम और सब्सिडी बता पाएंगे",lblstate:"कौन सा राज्य?",stother:"अन्य राज्य",lblown:"क्या यह घर आपका अपना है?",own1:"हाँ, मेरा अपना",own2:"मैं किराये पर हूँ",calcbtn:"मेरी बचत देखें →",back:"← पीछे",lblname:"आपका नाम",lblphone:"व्हाट्सएप नंबर",pherr:"मान्य 10-अंकीय मोबाइल नंबर डालें।",lblpin:"पिनकोड",optional:"(वैकल्पिक)",consent:"मैं सहमत हूँ कि मेरी संपर्क जानकारी सोलर इंस्टॉलेशन कंपनियों के साथ साझा की जा सकती है, जो मुझे रूफटॉप सोलर के कोटेशन के लिए संपर्क करेंगी।",privacy:"प्राइवेसी पॉलिसी",optout:"कभी भी ऑप्ट-आउट करने के लिए STOP भेजें।",submitbtn:"मुफ्त कोटेशन पाएं →",otpq:"अपना नंबर वेरिफाई करें",otph:"हमने कोड भेजा है",otpdemo:"डेमो: कोई भी 4 अंक डालें (1234 आज़माएँ)",otperr:"गलत कोड, फिर कोशिश करें।",otpbtn:"वेरिफाई करें →",dq:"हो गया!",wabtn:"व्हाट्सएप पर चैट करें",footer:"SuryaQuote · केवल अनुमान · MNRE/भारत सरकार से संबद्ध नहीं",
+    rkw:"आपके घर के लिए अनुशंसित",net:"आपकी अनुमानित नेट लागत",central:"केंद्रीय सब्सिडी (पीएम सूर्य घर)",state:"अनुमानित राज्य लाभ",gross:"सिस्टम लागत (लगभग)",saveM:"बचत / माह",payback:"वर्ष में वसूली",estnote:"सभी आँकड़े पीएम सूर्य घर केंद्रीय सब्सिडी पर आधारित अनुमान हैं। राज्य लाभ और लागत अलग हो सकती है — इंस्टॉलर सटीक संख्या बताएगा।",sysOf:"kW सिस्टम",successHot:"एक वेरिफाइड इंस्टॉलर जल्द ही आपको सटीक कोटेशन के लिए कॉल करेगा।",successCold:"धन्यवाद! हम व्हाट्सएप पर आपके घर के लिए सोलर विकल्प साझा करेंगे।"},
+  gu:{brand:"SuryaQuote",kicker:"પીએમ સૂર્ય ઘર યોજના",sub:"30 સેકન્ડમાં તમારું સિસ્ટમ સાઇઝ, સબ્સિડી અને માસિક બચત જાણો. પછી નજીકના વેરિફાઇડ ઇન્સ્ટોલર પાસેથી મફત ભાવ મેળવો.",chip1:"સબ્સિડી",chip2:"MNRE-પેનલ ઇન્સ્ટોલર",chip3:"વીજળી બિલ શૂન્ય",q1:"તમારું સરેરાશ માસિક વીજળી બિલ?",q1h:"નજીકની રેન્જ પસંદ કરો",bill1:"₹1,500 થી ઓછું",bill2:"₹1,500 – ₹3,000",bill3:"₹3,000 – ₹6,000",bill4:"₹6,000 કે વધુ",q2:"તમારા ઘર વિશે થોડું",q2h:"આનાથી અમે યોગ્ય સિસ્ટમ અને સબ્સિડી જણાવી શકીશું",lblstate:"કયું રાજ્ય?",stother:"અન્ય રાજ્ય",lblown:"શું આ ઘર તમારું પોતાનું છે?",own1:"હા, મારું પોતાનું",own2:"હું ભાડે રહું છું",calcbtn:"મારી બચત જુઓ →",back:"← પાછળ",lblname:"તમારું નામ",lblphone:"વ્હોટ્સએપ નંબર",pherr:"માન્ય 10-અંકનો મોબાઇલ નંબર દાખલ કરો.",lblpin:"પિનકોડ",optional:"(વૈકલ્પિક)",consent:"હું સંમત છું કે મારી સંપર્ક વિગતો સોલાર ઇન્સ્ટોલેશન કંપનીઓ સાથે શેર થઈ શકે છે, જે મને રૂફટૉપ સોલાર ભાવ માટે સંપર્ક કરશે.",privacy:"પ્રાઇવસી પોલિસી",optout:"કોઈપણ સમયે બંધ કરવા STOP મોકલો.",submitbtn:"મફત ભાવ મેળવો →",otpq:"તમારો નંબર વેરિફાઇ કરો",otph:"અમે કોડ મોકલ્યો છે",otpdemo:"ડેમો: કોઈપણ 4 અંક દાખલ કરો (1234)",otperr:"ખોટો કોડ, ફરી પ્રયાસ કરો.",otpbtn:"વેરિફાઇ કરો →",dq:"થઈ ગયું!",wabtn:"વ્હોટ્સએપ પર ચેટ કરો",footer:"SuryaQuote · ફક્ત અંદાજ · MNRE/ભારત સરકાર સાથે સંકળાયેલ નથી",
+    rkw:"તમારા ઘર માટે ભલામણ",net:"તમારી અંદાજિત નેટ કિંમત",central:"કેન્દ્રીય સબ્સિડી (પીએમ સૂર્ય ઘર)",state:"અંદાજિત રાજ્ય લાભ",gross:"સિસ્ટમ કિંમત (આશરે)",saveM:"બચત / મહિને",payback:"વર્ષમાં વસૂલ",estnote:"બધા આંકડા પીએમ સૂર્ય ઘર કેન્દ્રીય સબ્સિડી પર આધારિત અંદાજ છે. રાજ્ય લાભ અને કિંમત અલગ હોઈ શકે — ઇન્સ્ટોલર ચોક્કસ આંકડા જણાવશે.",sysOf:"kW સિસ્ટમ",successHot:"એક વેરિફાઇડ ઇન્સ્ટોલર ટૂંક સમયમાં તમને ચોક્કસ ભાવ માટે કૉલ કરશે.",successCold:"આભાર! અમે વ્હોટ્સએપ પર તમારા ઘર માટે સોલાર વિકલ્પો શેર કરીશું."},
+  mr:{brand:"SuryaQuote",kicker:"पीएम सूर्य घर योजना",sub:"30 सेकंदात तुमचा सिस्टम आकार, सबसिडी आणि मासिक बचत जाणून घ्या. मग जवळच्या व्हेरिफाइड इन्स्टॉलरकडून मोफत कोट मिळवा.",chip1:"सबसिडी",chip2:"MNRE-पॅनेल इन्स्टॉलर",chip3:"वीज बिल शून्य",q1:"तुमचे सरासरी मासिक वीज बिल?",q1h:"जवळची श्रेणी निवडा",bill1:"₹1,500 पेक्षा कमी",bill2:"₹1,500 – ₹3,000",bill3:"₹3,000 – ₹6,000",bill4:"₹6,000 किंवा अधिक",q2:"तुमच्या घराबद्दल थोडं",q2h:"यामुळे योग्य सिस्टम व सबसिडी सांगता येईल",lblstate:"कोणते राज्य?",stother:"इतर राज्य",lblown:"हे घर तुमच्या स्वतःचे आहे का?",own1:"होय, स्वतःचे",own2:"मी भाड्याने राहतो",calcbtn:"माझी बचत पाहा →",back:"← मागे",lblname:"तुमचे नाव",lblphone:"व्हॉट्सअ‍ॅप नंबर",pherr:"वैध 10-अंकी मोबाइल नंबर टाका.",lblpin:"पिनकोड",optional:"(पर्यायी)",consent:"माझी संपर्क माहिती सोलर इन्स्टॉलेशन कंपन्यांसोबत शेअर केली जाऊ शकते, ज्या मला रूफटॉप सोलर कोटसाठी संपर्क करतील, याला मी सहमती देतो.",privacy:"प्रायव्हसी पॉलिसी",optout:"कधीही थांबवण्यासाठी STOP पाठवा.",submitbtn:"मोफत कोट मिळवा →",otpq:"तुमचा नंबर व्हेरिफाय करा",otph:"आम्ही कोड पाठवला आहे",otpdemo:"डेमो: कोणतेही 4 अंक टाका (1234)",otperr:"चुकीचा कोड, पुन्हा प्रयत्न करा.",otpbtn:"व्हेरिफाय करा →",dq:"झालं!",wabtn:"व्हॉट्सअ‍ॅपवर चॅट करा",footer:"SuryaQuote · फक्त अंदाज · MNRE/भारत सरकारशी संलग्न नाही",
+    rkw:"तुमच्या घरासाठी शिफारस",net:"तुमची अंदाजित निव्वळ किंमत",central:"केंद्रीय सबसिडी (पीएम सूर्य घर)",state:"अंदाजित राज्य लाभ",gross:"सिस्टम किंमत (अंदाजे)",saveM:"बचत / महिना",payback:"वर्षांत वसुली",estnote:"सर्व आकडे पीएम सूर्य घर केंद्रीय सबसिडीवर आधारित अंदाज आहेत. राज्य लाभ व किंमत बदलू शकते — इन्स्टॉलर अचूक आकडे सांगेल.",sysOf:"kW सिस्टम",successHot:"एक व्हेरिफाइड इन्स्टॉलर लवकरच तुम्हाला अचूक कोटसाठी कॉल करेल.",successCold:"धन्यवाद! आम्ही व्हॉट्सअ‍ॅपवर तुमच्या घरासाठी सोलर पर्याय शेअर करू."}
+};
+
+/* ============================================================
+   3. STATE
+   ============================================================ */
+const params = new URLSearchParams(location.search);
+let lang   = (["en","hi","gu","mr"].includes(params.get("lang"))) ? params.get("lang") : "en";
+let intent = (["subsidy","savings"].includes(params.get("intent"))) ? params.get("intent") : "subsidy";
+let utmState = (params.get("state")||"").toLowerCase();
+const lead = {
+  name:null, phone:null, phone_verified:false, pincode:null,
+  state:null, bill_bucket:null, bill_value:null, owns_home:null,
+  recommended_kw:null, est_net_cost:null, est_monthly_saving:null,
+  consent:false, consent_ts:null, consent_version:"v1",
+  utm_source:params.get("utm_source")||"direct", utm_intent:intent, lang, score:null
+};
+
+/* ============================================================
+   4. SIZING + SUBSIDY ENGINE (per the spec)
+   ============================================================ */
+function snapKw(raw){
+  if(raw<1.5) return 1;
+  if(raw<2.5) return 2;
+  if(raw<4)   return 3;
+  if(raw<7)   return 5;
+  return 10;
+}
+function calcResult(){
+  const cfg = STATE_CFG[lead.state] || STATE_CFG.other;
+  const units = lead.bill_value / cfg.tariff;          // bill -> units
+  const kw = snapKw(units / GEN_PER_KW);               // units -> kW
+  const central = centralSubsidy(kw);
+  const stateTop = cfg.topupPerKw * Math.min(kw, cfg.topupCap);
+  const gross = kw * COST_PER_KW;
+  const net = Math.max(0, gross - central - stateTop);
+  const genUnits = kw * GEN_PER_KW;
+  const saving = Math.min(genUnits * cfg.tariff, lead.bill_value);
+  const annual = saving*12;
+  const payback = annual>0 ? (net/annual) : 0;
+  return {kw,central,stateTop,gross,net,saving,payback};
+}
+
+/* ============================================================
+   5. SCORING
+   ============================================================ */
+function scoreLead(){
+  if(lead.owns_home===false) return "COLD";
+  if(lead.bill_bucket==="under1500") return "COLD";
+  if(!lead.phone_verified) return "COLD";
+  if(lead.bill_value>=3000) return "HOT";
+  return "WARM";
+}
+
+/* ============================================================
+   6. RENDER / i18n
+   ============================================================ */
+const inr = n => "₹"+Math.round(n).toLocaleString("en-IN");
+function applyLang(){
+  document.body.setAttribute("data-lang",lang);
+  document.documentElement.lang = lang;
+  const dict = T[lang];
+  document.querySelectorAll("[data-t]").forEach(el=>{
+    const k = el.getAttribute("data-t");
+    if(dict[k]!=null) el.textContent = dict[k];
+  });
+  document.querySelectorAll("#langsel button").forEach(b=>b.classList.toggle("on",b.dataset.lang===lang));
+  renderHeadline();
+}
+function renderHeadline(){
+  const cfg = STATE_CFG[utmState];
+  const stName = cfg ? (" "+cfg.names[lang]) : "";
+  let tpl = HEADLINES[intent][lang];
+  document.getElementById("headline").textContent = tpl.replace("{ST}", stName);
+}
+function renderResult(){
+  const r = calcResult();
+  lead.recommended_kw = r.kw;
+  lead.est_net_cost = Math.round(r.net);
+  lead.est_monthly_saving = Math.round(r.saving);
+  const d = T[lang];
+  const cfg = STATE_CFG[lead.state]||STATE_CFG.other;
+  document.getElementById("resultMount").innerHTML = `
+    <div class="result">
+      <div class="rkw">${d.rkw} · ${cfg.names[lang]}</div>
+      <div class="big">${r.kw} ${d.sysOf}</div>
+      <div class="rrow guar"><span>${d.central}</span><span>${inr(r.central)}</span></div>
+      ${r.stateTop>0?`<div class="rrow"><span>${d.state}</span><span>~${inr(r.stateTop)}</span></div>`:``}
+      <div class="rrow"><span>${d.gross}</span><span>~${inr(r.gross)}</span></div>
+      <div class="rrow" style="border-top:1px solid rgba(255,255,255,.3);padding-top:11px;margin-top:4px;font-size:15px"><span>${d.net}</span><span style="color:#FFD58A">~${inr(r.net)}</span></div>
+      <div class="rsave">
+        <div><div class="v">~${inr(r.saving)}</div><div class="l">${d.saveM}</div></div>
+        <div><div class="v">~${r.payback.toFixed(1)}</div><div class="l">${d.payback}</div></div>
+      </div>
+    </div>`;
+  document.getElementById("estnote").textContent = d.estnote;
+}
+
+/* ============================================================
+   7. FLOW NAV
+   ============================================================ */
+const steps=["s1","s2","s3","s4","s5"];
+let cur=0;
+function go(i){
+  cur=i;
+  steps.forEach((s,idx)=>document.getElementById(s).classList.toggle("on",idx===i));
+  const dots=document.querySelectorAll(".stepdots span");
+  dots.forEach((d,idx)=>d.classList.toggle("on",idx<=Math.min(i,2)));
+  window.scrollTo({top:document.querySelector(".card").offsetTop-70,behavior:"smooth"});
+}
+
+/* ---- Step 1: bill ---- */
+document.querySelectorAll("#billOpts .opt").forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll("#billOpts .opt").forEach(x=>x.classList.remove("sel"));
+    b.classList.add("sel");
+    lead.bill_value=+b.dataset.bill; lead.bill_bucket=b.dataset.bucket;
+    setTimeout(()=>go(1),180);
+  };
+});
+
+/* ---- Step 2: state + ownership ---- */
+const stateSel=document.getElementById("stateSel");
+if(STATE_CFG[utmState]) stateSel.value=utmState;     // pre-fill from UTM
+lead.state=stateSel.value;
+stateSel.onchange=()=>{lead.state=stateSel.value;checkS2();};
+document.querySelectorAll("#ownOpts .opt").forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll("#ownOpts .opt").forEach(x=>x.classList.remove("sel"));
+    b.classList.add("sel");
+    lead.owns_home = b.dataset.own==="yes";
+    checkS2();
+  };
+});
+function checkS2(){ document.getElementById("calcBtn").disabled = (lead.owns_home===null); }
+document.getElementById("calcBtn").onclick=()=>{ renderResult(); go(2); };
+
+/* ---- back buttons ---- */
+document.querySelectorAll("[data-back]").forEach(b=> b.onclick=()=>go(+b.dataset.back-1));
+
+/* ---- Step 3: capture + consent gate ---- */
+const nameEl=document.getElementById("name"), phoneEl=document.getElementById("phone"),
+      pinEl=document.getElementById("pin"), consentEl=document.getElementById("consent"),
+      submitBtn=document.getElementById("submitBtn"), phErr=document.getElementById("phErr");
+const validPhone = p => /^[6-9]\d{9}$/.test(p);
+function checkSubmit(){
+  const ok = nameEl.value.trim().length>1 && validPhone(phoneEl.value.trim()) && consentEl.checked;
+  submitBtn.disabled = !ok;          // HARD GATE: disabled until name + valid phone + consent
+}
+[nameEl,phoneEl].forEach(el=>el.oninput=()=>{phErr.classList.remove("show");checkSubmit();});
+consentEl.onchange=checkSubmit;
+phoneEl.onblur=()=>{ if(phoneEl.value && !validPhone(phoneEl.value.trim())) phErr.classList.add("show"); };
+
+submitBtn.onclick=()=>{
+  if(!validPhone(phoneEl.value.trim())){phErr.classList.add("show");return;}
+  // capture + LOG CONSENT with timestamp + version (DPDP evidence)
+  lead.name=nameEl.value.trim();
+  lead.phone=phoneEl.value.trim();
+  lead.pincode=pinEl.value.trim()||null;
+  lead.consent=true;
+  lead.consent_ts=new Date().toISOString();
+  // TODO(prod): send OTP via MSG91/Gupshup to lead.phone
+  document.getElementById("otpPhone").textContent="+91 "+lead.phone;
+  go(3);
+  setTimeout(()=>document.querySelector("#otpBoxes input").focus(),300);
+};
+
+/* ---- Step 4: OTP (simulated) ---- */
+const otpInputs=[...document.querySelectorAll("#otpBoxes input")];
+otpInputs.forEach((inp,i)=>{
+  inp.oninput=()=>{ inp.value=inp.value.replace(/\D/g,""); if(inp.value&&i<3)otpInputs[i+1].focus(); };
+  inp.onkeydown=e=>{ if(e.key==="Backspace"&&!inp.value&&i>0)otpInputs[i-1].focus(); };
+});
+document.getElementById("otpBtn").onclick=()=>{
+  const code=otpInputs.map(x=>x.value).join("");
+  // DEMO: accept any 4 digits. TODO(prod): verify with MSG91.
+  if(!/^\d{4}$/.test(code)){document.getElementById("otpErr").classList.add("show");return;}
+  lead.phone_verified=true;
+  lead.score=scoreLead();
+  finish();
+};
+
+/* ---- Step 5: success + emit ---- */
+function finish(){
+  const d=T[lang];
+  // success message depends on score
+  document.getElementById("successMsg").textContent =
+    (lead.score==="COLD") ? d.successCold : d.successHot;
+  // WhatsApp deep-link prefilled
+  const msg=encodeURIComponent(`Hi, I'm interested in rooftop solar. ${lead.recommended_kw}kW, ${STATE_CFG[lead.state]?STATE_CFG[lead.state].names.en:lead.state}.`);
+  document.getElementById("waBtn").href=`https://wa.me/${WA_NUMBER}?text=${msg}`;
+  go(4);
+  // EMIT lead record -> this is your CRM payload
+  document.getElementById("devOut").innerHTML =
+    `<span class="badge b-${lead.score}">${lead.score}</span>`+
+    (lead.score==="COLD"?`  <span style="opacity:.7">(not routed to paid buyers)</span>`:``)+
+    `\n\n`+JSON.stringify(lead,null,2);
+  // TODO(prod): POST(lead) to Zoho/Make webhook here.
+  console.log("LEAD →",lead);
+}
+
+/* ---- language switcher ---- */
+document.getElementById("langsel").onclick=e=>{
+  if(e.target.dataset.lang){ lang=e.target.dataset.lang; lead.lang=lang; applyLang(); if(cur===2)renderResult(); }
+};
+
+/* init */
+applyLang();
+</script>
+</body>
+</html>
